@@ -111,6 +111,7 @@ void display_tuner_deviance(uint16_t value);	// 0 to 16383, 8192 in tune
 void display_gig_from_settings(void);	// as the configuration has it
 void display_gig_toggle(void);
 void display_gig_press(void);		// one of the eight buttons went down
+void display_switch_down(uint8_t sw);	// which one, for the large label view (Big_Label)
 
 /*
  * MIDI_Monitor (1.35): a message received over USB, from the USB interrupt,

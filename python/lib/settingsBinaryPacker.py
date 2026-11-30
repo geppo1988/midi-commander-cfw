@@ -57,6 +57,7 @@ GIG_VIEW_ON = 0x04  # in the banner's byte: the gig view from power on
 MIDI_MONITOR_SHIFT = 3
 MIDI_MONITORS = {"OFF": 0, "MARK": 1, "IN": 2, "ALL": 3}
 SILENT_WAKE = 0x20  # and in bit 5 that the press that wakes the pedal only wakes it (1.43)
+BIG_LABEL_ON = 0x40  # and in bit 6 the large label view (Big_Label, this fork)
 
 def _setting(df, label) -> str:
     """A Global_Settings value as written, "" when it is empty or missing."""
@@ -341,6 +342,10 @@ def pack_global_settings(df):
     silent = str(df.loc["Silent_Wake", "Value"]).strip() if "Silent_Wake" in df.index else "N"
     if silent.upper().startswith("Y"):
         bin_list[GLOBAL_SETTINGS_BANNER] |= SILENT_WAKE
+    # And the large label view: the lit switch's label in place of the eight
+    big = str(df.loc["Big_Label", "Value"]).strip() if "Big_Label" in df.index else "N"
+    if big.upper().startswith("Y"):
+        bin_list[GLOBAL_SETTINGS_BANNER] |= BIG_LABEL_ON
 
     # Bank preview: Bank Up / Down only show the bank there, and one of the
     # eight buttons confirms it within this many seconds. 0 or Off = off.

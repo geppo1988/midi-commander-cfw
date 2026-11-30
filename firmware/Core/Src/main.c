@@ -172,6 +172,9 @@ int main(void)
   extern bool charge_requested(void);
   extern void charge_mode(void);
   if(charge_requested()) charge_mode();
+  extern void power_init(void);
+  extern void power_task(void);
+  power_init();		// the battery / USB icon of the bank screen, see power.c
 
   // Check we've got a 256kB device, in case Melo switch to a smaller device at some point
   uint16_t flash_size = (*(uint16_t*)FLASHSIZE_BASE);
@@ -267,6 +270,7 @@ int main(void)
       state_store_task();
       restart_state_task();
       tempo_task();
+      power_task();
       display_task();
       sleep_task();
       kemper_task();

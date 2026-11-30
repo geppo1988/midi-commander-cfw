@@ -4537,6 +4537,7 @@ void handle_switches(void){
 				// Switch Down
 				record_switch_down((uint8_t)i, sw->press_state == PRESS_WAIT_SECOND);
 				display_gig_press();	// the labels, for a moment
+				display_switch_down((uint8_t)i);	// the large label view follows it
 				if(locked && !lock_passes(i) && !combo_member(i)){
 					sw->press_state = PRESS_LOCKED;	// does nothing until let go
 					display_show_message("LOCKED");

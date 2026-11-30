@@ -721,6 +721,44 @@ class SilentWakeTest(GigViewTest):
         self.assertIn("bool eat = sleep_is_asleep() && v != 0xFF && (v & SILENT_WAKE);", router)
 
 
+class BigLabelTest(GigViewTest):
+    """The large label view, Big_Label, in bit 6 of the banner's byte (this fork)."""
+
+    def with_settings(self, **values):
+        # The demo has no Big_Label row: added like a configuration that sets it
+        sections = read_config_csv(DEMO_CSV)
+        df = sections["Global_Settings"].copy()
+        for label, value in values.items():
+            hit = df.index[df["Label"] == label]
+            if len(hit):
+                df.at[hit[0], "Value"] = value
+            else:
+                df.loc[len(df)] = {**{c: "" for c in df.columns}, "Label": label, "Value": value}
+        return pack_config({**sections, "Global_Settings": df})
+
+    def test_with_the_banner(self):
+        for big, byte in (("Y", 0x6E), ("yes", 0x6E), ("N", 0x2E), ("", 0x2E)):
+            packed = self.with_settings(Big_Label=big, Silent_Wake="Y", MIDI_Monitor="Mark", Gig_View="Y",
+                                        Boot_Banner="Normal")
+            self.assertEqual(packed[46], byte, big)
+            self.assertEqual(self.value(packed, "Big_Label"), "Y" if byte & 0x40 else "N")
+            self.assertEqual(self.value(packed, "Silent_Wake"), "Y")
+            self.assertEqual(self.value(packed, "Gig_View"), "Y")
+
+    def test_off_without_it(self):
+        self.assertEqual(self.value(b"\xff" * layout.CONFIG_SIZE, "Big_Label"), "N")
+        self.assertEqual(self.value(pack_csv(SAMPLE_CSV), "Big_Label"), "N")
+        self.assertEqual(self.value(pack_csv(DEMO_CSV), "Big_Label"), "N")
+
+    def test_firmware(self):
+        from lib import settingsBinaryPacker as sbp
+        defines = firmware_source("Inc", "midi_defines.h")
+        m = re.search(r"#define BIG_LABEL_ON\s+\((0x[0-9A-F]+)\)", defines)
+        self.assertEqual(int(m.group(1), 16), sbp.BIG_LABEL_ON)
+        display = firmware_source("Src", "display.c")
+        self.assertIn("big_on = v != 0xFF && (v & BIG_LABEL_ON);", display)
+
+
 class BankPreviewTest(unittest.TestCase):
     """Bank Up / Down only show a bank until a button confirms it (0.66)."""
 

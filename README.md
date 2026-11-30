@@ -40,7 +40,14 @@ The stock MeloAudio firmware could charge two AAA **NiMH** cells in the pedal; t
 - Any 5 V USB source works (phone charger, power bank, computer port).
 - Never charge alkaline or 1.5 V lithium AAA cells.
 
-### 3. Ready-made configurations for output-only rigs
+### 3. On the display
+- **Power icon**, top right of every bank screen: a battery with 3 / 2 / 1 / 0 bars when running on the cells, a
+  USB plug when on USB (the pedal then takes nothing from the cells, and nothing charges them outside the charging mode).
+- **Selected switch in large letters** (`Big_Label`, Global tab "Selected switch in large letters"): the top line as
+  usual, and under it, in place of the eight labels, the lit switch's label — the preset you are on, e.g. **P01** —
+  or the last one pressed, twice the large font.
+
+### 4. Ready-made configurations for output-only rigs
 Templates that only send MIDI, for example **Sonicake Pocket Master / Smart Box** and **Hotone Ampero II**
 (8 presets on the 8 switches, effect blocks on long press, tuner on A+B). See [Templates](python/templates/).
 

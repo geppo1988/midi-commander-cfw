@@ -60,6 +60,9 @@
 #include "tempo.h"
 #include "sleep.h"
 #include "midi_cmds.h"
+#ifndef SIM
+#include "power.h"
+#endif
 
 #define CELL_W		(32)
 #define CELL_H		(14)
@@ -84,6 +87,12 @@ static volatile uint8_t refresh_pending = 0;
 #define GIG_NAME_SCALE	(2)
 #define GIG_INFO_Y	(44)
 static uint8_t gig_on = 0;
+// The large label view (Big_Label): under the top line, the label of the lit
+// switch of the bank (the preset an exclusive group says it is on), else of
+// the last one pressed in it, in letters twice the large font
+#define BIG_LABEL_Y	(25)
+static uint8_t big_on = 0;
+static uint8_t big_last_sw = 0xFF, big_last_bank = 0xFF;
 static uint32_t gig_labels_until = 0;
 static uint8_t current_bank = 0;
 
@@ -797,6 +806,26 @@ static void setlist_update(void){
 	snprintf(setlist_text, sizeof(setlist_text), "%u/%u%c%s", at, n, next != 0xFF ? '>' : ' ', name);
 }
 
+// The large label view: the lit switch's label, else the last pressed one's
+static void draw_big_label(uint8_t bank){
+	uint8_t pick = 0xFF;
+	for(uint8_t sw=0; sw<MIDI_NUM_SWITCHES && pick == 0xFF; sw++){
+		if(sw_button_is_toggle(bank, sw) && sw_get_toggle_state(bank, sw)) pick = sw;
+	}
+	if(pick == 0xFF && big_last_bank == bank) pick = big_last_sw;
+	if(pick == 0xFF) return;
+	char label[BUTTON_LABEL_LEN + 2], name[BUTTON_LABEL_LEN + 2];
+	button_text(bank, pick, label);
+	trimmed(label, name, BUTTON_LABEL_LEN + 1);
+	uint8_t big = Font_11x18.FontWidth * GIG_NAME_SCALE;
+	uint8_t len = (uint8_t)strlen(name);
+	if(!len || len * big > SCREEN_SHOWN_W) return;
+	uint8_t x = (uint8_t)((SCREEN_SHOWN_W - len * big) / 2);
+	for(uint8_t i=0; i<len; i++){
+		draw_big_char((uint8_t)(x + i * big), BIG_LABEL_Y, name[i], GIG_NAME_SCALE, White);
+	}
+}
+
 // The bank screen as it stands: a long text keeps its place in its scroll
 // The bank screen into the buffer, without sending it
 static void render_bank(uint8_t bankNumber){
@@ -811,10 +840,14 @@ static void render_bank(uint8_t bankNumber){
 	draw_head(bankNumber, 0, NULL);
 	scroll_start(fresh);
 
-	for(uint8_t sw=0; !gig_showing() && sw<MIDI_NUM_SWITCHES; sw++){
-		draw_cell(bankNumber, sw);
-	}
 	const uint8_t *bank_switch = ten_cell_labels();
+	if(big_on && !gig_showing() && !bank_switch && !(bankNumber & PREVIEW_DIRECT)){
+		draw_big_label(bankNumber);
+	} else {
+		for(uint8_t sw=0; !gig_showing() && sw<MIDI_NUM_SWITCHES; sw++){
+			draw_cell(bankNumber, sw);
+		}
+	}
 	if(bank_switch && !gig_showing()){
 		draw_bank_switch_cell(bank_switch, 0);
 		draw_bank_switch_cell(bank_switch, 1);
@@ -963,6 +996,7 @@ void display_request_refresh(void){
 void display_gig_from_settings(void){
 	uint8_t v = pGlobalSettings[GLOBAL_SETTINGS_BANNER];
 	gig_on = v != 0xFF && (v & GIG_VIEW_ON);
+	big_on = v != 0xFF && (v & BIG_LABEL_ON);
 	gig_labels_until = 0;
 	refresh_pending = 1;
 }
@@ -971,6 +1005,13 @@ void display_gig_toggle(void){
 	gig_on = !gig_on;
 	gig_labels_until = 0;	// the press that turned it on does not hide it
 	scroll_restart();
+	refresh_pending = 1;
+}
+
+void display_switch_down(uint8_t sw){
+	if(!big_on || sw >= MIDI_NUM_SWITCHES) return;
+	big_last_sw = sw;
+	big_last_bank = current_bank;
 	refresh_pending = 1;
 }
 
@@ -1137,8 +1178,51 @@ static bool mark_wanted(void){
 	return monitor_in_seen && monitor_mode() != MONITOR_OFF && HAL_GetTick() - monitor_in_tick < MARK_MS;
 }
 
+#ifndef SIM
+/*
+ * What powers the pedal (power.c), at the top right of the bank screen, right
+ * of an 8 character info line (which ends at x 106) and under the MIDI mark:
+ * a battery of three bars, or a USB plug. Not in the gig view, where the song
+ * name has the line.
+ */
+#define POWER_X		(113)
+#define POWER_Y		(7)
+static void power_put(void){
+	if(gig_showing()) return;
+	fill_rect(POWER_X - 1, POWER_Y - 1, 15, 9, Black);
+#ifdef POWER_DEBUG
+	{	// both readings across the bottom row, "U3.21 B2.65"
+		uint16_t u, b;
+		power_readings(&u, &b);
+		char t[12] = { 'U', (char)('0' + u / 100 % 10), '.', (char)('0' + u / 10 % 10), (char)('0' + u % 10), ' ',
+				'B', (char)('0' + b / 100 % 10), '.', (char)('0' + b / 10 % 10), (char)('0' + b % 10), 0 };
+		fill_rect(0, 54, SCREEN_SHOWN_W, 10, Black);
+		ssd1306_SetCursor(30, 55);
+		ssd1306_WriteString(t, Font_6x8, White);
+	}
+#endif
+	uint8_t s = power_state();
+	if(s == POWER_USB){
+		fill_rect(POWER_X, POWER_Y + 1, 3, 1, White);		// the two pins
+		fill_rect(POWER_X, POWER_Y + 5, 3, 1, White);
+		fill_rect(POWER_X + 3, POWER_Y, 5, 7, White);		// the plug
+		fill_rect(POWER_X + 8, POWER_Y + 3, 5, 1, White);	// the cable
+		return;
+	}
+	fill_rect(POWER_X, POWER_Y, 11, 7, White);			// the body
+	fill_rect(POWER_X + 1, POWER_Y + 1, 9, 5, Black);
+	fill_rect(POWER_X + 11, POWER_Y + 2, 2, 3, White);		// the cap
+	for(uint8_t i = 0; i < s; i++){
+		fill_rect(POWER_X + 2 + 3 * i, POWER_Y + 2, 2, 3, White);
+	}
+}
+#else
+static void power_put(void){}
+#endif
+
 // The mark into the buffer, over what was just drawn there
 static void mark_put(void){
+	power_put();
 	mark_shown = mark_wanted();
 	if(mark_shown) fill_rect(MARK_X, 0, MARK_W, MARK_H, White);
 }
