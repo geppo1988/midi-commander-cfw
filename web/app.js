@@ -7,8 +7,85 @@ import { Pedal, Timeout, SWITCHES, LED_LEVELS, SCREEN_WIDTH, SCREEN_HEIGHT, vers
 import { loadImage, flash, Dfu, DFU_FILTER, UpdateError } from "./dfu.js";
 import { Simulator } from "./sim.js";
 import { shareLink, linkedCsv } from "./share.js";
+import { MAPS } from "./maps.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
+
+// --- Help texts (docs/manual/en: 05-buttons, 06-commands, 04-banks) -----------
+// This build only sends MIDI: the two-way device modules are compiled out, so
+// their settings are kept in the file but cannot be turned on here
+const NOT_IN_BUILD = {
+  Kemper_Mode: "Not in this build: this firmware only sends MIDI, the two-way Kemper module is compiled out. A Kemper can still be driven with PC / CC.",
+  GT1000_Mode: "Not in this build: this firmware only sends MIDI, the two-way GT-1000 module is compiled out. A GT-1000 can still be driven with PC / CC.",
+};
+
+// What each gesture of a switch does
+const PRESS_HELP = {
+  Short: "A tap. A switch with nothing else to wait for sends this list the moment it goes down; one that also has a long or double press list sends it when you let go (or tick Press at once).",
+  Long: "Held past Long press after (Global, 500 ms unless set): this list goes out while you are still holding. Let go sooner and it is a short press.",
+  Double: "Two quick taps within Double press within (Global, 300 ms unless set): sent on the second tap. A single tap on this switch then waits that long before its short press.",
+  Combo: "This switch and another pressed together, within Two switches together within (Global, 80 ms unless set). A pair runs a list stored on a button, any button's short, long or double press, instead of what either switch does alone.",
+};
+
+// The options of a button, by column (Button_Settings)
+const BUTTON_HELP = {
+  Label: "Up to 4 characters in this switch's cell on the display; empty shows its name (1-4, A-D). $N shows the name of the preset it stands for (Preset names tab).",
+  On_Label: "Shown in place of the label while a toggle is on: DLY / DLY!, CLN / DIST, PLAY / STOP.",
+  Light_Mode: "Normal: lit while active. Reverse: lit at rest, off while active. AlwaysOn: lit at rest, blinks while active.",
+  Group: "Like an amp's channel buttons: switching one button of a group on switches the others of the group off. Toggle buttons only; groups are per bank.",
+  Momentary_Hold: "A toggle that latches on a tap and works as a momentary switch when held past the long press time, like a boost for a solo. Not with a long press list.",
+  Tempo_Flash: "The LED flashes with the tempo, tapped or from the clock.",
+  Global: "Takes everything from the same switch of the Global buttons bank (Global tab): one tuner or tap tempo for all 32 banks, edited once.",
+  Reset_On_Bank: "Goes back to off each time you leave this bank, sending nothing. Without it a bank keeps its switches as you left them.",
+  Instant_Press: "Sends the short press the moment the switch goes down, even with a long or double press list: no wait, for a looper on the beat.",
+  Reload_When_Lit: "Pressing it while lit sends its list again and leaves it lit: gets back the preset you tweaked. With an exclusive group, the usual preset button.",
+};
+
+// What a command type does (06-commands, Every command at a glance)
+const COMMAND_HELP = {
+  PC: "Program Change: picks a preset, with an optional Bank Select.",
+  PCInc: "The next or previous preset, one step a press.",
+  CC: "Control Change: an effect on / off, a channel, a looper, the tuner… On and Off values; momentary, or Toggle for on / off on each press.",
+  CCInc: "Relative CC: moves a value up or down a step each press, or keeps going while held.",
+  Note: "Note On, then Note Off when let go or after a duration.",
+  PB: "Pitch Bend.",
+  NRPN: "Turns the CC below it into an NRPN or an RPN.",
+  Pressure: "Channel Pressure.",
+  SysEx: "One of the 16 messages of the SysEx tab, with a value and a Roland checksum if wanted.",
+  Start: "MIDI Start.",
+  Stop: "MIDI Stop.",
+  MMC: "The transport of a recorder or a DAW: play, stop, record… (MIDI Machine Control).",
+  Song: "Song Select or Song Position.",
+  Panic: "All Sound Off and All Notes Off on every channel.",
+  Tap: "Tap tempo and the MIDI clock: tap, set, nudge or save the tempo, tap a device's tap CC, record presses to play on the beat.",
+  Key: "A key of a computer keyboard, with Ctrl / Shift / Alt (the pedal is a USB keyboard too).",
+  Media: "A media key (play, next, volume…) or a mouse click.",
+  Bank: "Changes bank: go to one, up, down, back, second page, a setlist, another configuration; shows the long press labels, picks a bank in two presses, locks the switches, gig view.",
+  Scene: "Puts the bank's toggles into a chosen on / off combination, or saves them into one.",
+  Button: "Presses another button, or sets it on or off, LED and all.",
+  Macro: "Runs another button's list in place.",
+  Cycle: "Splits the short press list into states, one per press: four amp channels on one switch.",
+  Leave: "Splits a bank's list into commands on entering and on leaving it.",
+  Chan: "Sends the command below on several channels, or on USB or DIN alone.",
+  Wait: "A pause in the list, or until the next beat or bar, or after a count-in.",
+  Ramp: "Turns the CC below into a slow walk to its value.",
+  LFO: "Makes the CC below swing in time with the tempo.",
+  Seq: "Plays the CC or note below as a step sequence.",
+  Exp: "Changes what an expression pedal sends.",
+  Value: "Sets or counts one of the pedal's eight values.",
+  If: "Holds back the command below unless a test on a value holds.",
+  Listen: "The CC a computer reports this button's state on, over USB.",
+};
+
+const COMMAND_GROUPS = [
+  ["Presets and effects", ["PC", "PCInc", "CC", "CCInc", "Note", "PB", "NRPN", "Pressure", "SysEx"]],
+  ["Tempo and transport", ["Tap", "Start", "Stop", "MMC", "Song", "Panic"]],
+  ["Banks, pages and switches", ["Bank", "Scene", "Button", "Cycle", "Macro"]],
+  ["The computer", ["Key", "Media"]],
+  ["Shaping a list", ["Wait", "Ramp", "LFO", "Seq", "Exp", "Chan", "Value", "If", "Listen"]],
+];
+
+const helpBox = (summary, ...body) => h("details", { class: "help" }, h("summary", {}, summary), h("div", { class: "help-body" }, ...body));
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -53,6 +130,9 @@ const state = {
   expPedal: null,      // the pedal expHeld is about
   updateStuck: false,  // the last update failed with the pedal in its update mode
   stageList: 0,        // the setlist the Stage view follows, 0: as the pedal goes
+  origin: "",          // where the configuration open came from, when the pedal: "slot 2 of the pedal"
+  fromPedal: false,    // the configuration open is the one on the pedal (read from it or written to it)
+  seenPedal: false,    // a pedal was attached before in this page: one now is it coming back
 };
 
 // --- Messages -----------------------------------------------------------------
@@ -236,6 +316,8 @@ function setConfig(sections, fileName) {
   state.button = "1";
   state.press = "Short";
   state.deviceChosen = {};
+  state.origin = "";
+  state.fromPedal = false;
   if (state.tab === "welcome") state.tab = "banks";
   render();
   checkConfig();
@@ -504,7 +586,8 @@ function commandRow(sec, row, slot, types, redraw) {
     for (const f of cmdFields) setCell(sec, row, `${slot}_${f}`, out[f]);
   };
 
-  const typeSel = h("select", { class: "type", "aria-label": `Command ${slot}: type` }, (types.includes(type) ? types : [...types, type]).map((t) => h("option", { value: t }, t)));
+  const typeSel = h("select", { class: "type", "aria-label": `Command ${slot}: type`, title: COMMAND_HELP[type] || "What this command sends" },
+    (types.includes(type) ? types : [...types, type]).map((t) => h("option", { value: t, title: COMMAND_HELP[t] || null }, t)));
   typeSel.value = type;
   typeSel.addEventListener("change", () => {
     const t = typeSel.value;
@@ -555,6 +638,7 @@ function commandRow(sec, row, slot, types, redraw) {
     hint = (spec.hints || {})[v] ?? hint;
   }
   if (hint) params.append(h("span", { class: "hint" }, hint));
+  else if (COMMAND_HELP[type]) params.append(h("span", { class: "hint about" }, COMMAND_HELP[type]));
   showName();
   params.append(nameHint);
   return h("div", { class: `command${type === noCommand ? " empty" : ""}` }, h("span", { class: "slot" }, slot), typeSel, picker, params);
@@ -573,12 +657,14 @@ function summary(sec, row) {
 }
 
 // --- Toolbar and tabs -------------------------------------------------------
-const TABS = [
-  ["banks", "Banks"], ["global", "Global"], ["expression", "Expression"], ["bankswitch", "Bank switches"],
-  ["sysex", "SysEx"], ["setlist", "Setlist"], ["combos", "Combos"], ["midimap", "MIDI map"], ["presets", "Preset names"],
-  ["live", "Live pedal"], ["stage", "Stage"],
-  ["firmware", "Firmware"],
+// The tabs, in groups: what the switches do, how the pedal is set up, playing it
+const TAB_GROUPS = [
+  ["Switches & banks", [["banks", "Banks"], ["bankswitch", "Bank switches"], ["combos", "Combos"], ["setlist", "Setlist"], ["presets", "Preset names"]]],
+  ["Pedal setup", [["global", "Global"], ["expression", "Expression"], ["midimap", "MIDI map"], ["sysex", "SysEx"]]],
+  ["Play", [["live", "Live pedal"], ["stage", "Stage"]]],
+  ["Update", [["firmware", "Firmware"]]],
 ];
+const TABS = TAB_GROUPS.flatMap(([, tabs]) => tabs);
 
 function renderToolbar() {
   keepingFocus(drawToolbar);
@@ -590,20 +676,25 @@ function drawToolbar() {
   if (state.pedal) {
     const slot = state.slots && !state.slots.single ? ` · running slot ${state.slots.active + 1}` : "";
     conn.append(h("span", { class: state.simulated ? "pill ok sim" : "pill ok" },
-      `${state.simulated ? "Simulated pedal" : "Midi Commander"} ${state.version}${slot}`));
+      `${state.simulated ? "Simulated pedal" : "MIDI Commander"} ${state.version}${slot}`));
     if (state.simulated) conn.append(h("button", { disabled: state.busy, onclick: stopSimulation, title: "Stop the simulated pedal; what was written to it stays for next time" }, "Stop"));
   } else if (state.simulated) {
     conn.append(h("span", { class: "pill sim" }, "Simulated pedal restarting…"));
   } else {
-    conn.append(h("button", { class: "primary", disabled: state.busy, onclick: connect }, "Connect the pedal"));
+    conn.append(h("button", { class: "primary", disabled: state.busy, onclick: () => connect() }, "Connect the pedal"));
     conn.append(h("button", { disabled: state.busy, onclick: simulate, title: "The pedal's own firmware, running in this page" }, "Try without a pedal"));
   }
   const name = $("#config-name");
   name.textContent = state.config ? configName() + (state.dirty ? " • changed" : "") : "No configuration open";
+  $("#config-origin").textContent = state.config && state.origin ? state.origin : "";
   $("#btn-save").disabled = !state.config || state.busy;
   $("#btn-print").disabled = !state.config || state.busy;
   $("#btn-share").disabled = !state.config || state.busy;
-  $("#btn-write").disabled = !state.config || !state.pedal || state.busy;
+  const write = $("#btn-write");
+  write.hidden = !state.pedal;     // in sight whenever a pedal is there
+  write.disabled = !state.config || !state.pedal || state.busy;
+  write.classList.toggle("changed", Boolean(state.config && state.pedal && state.dirty && !state.busy));
+  write.title = state.dirty ? "The configuration open has changes the pedal does not have yet: write it" : "Write the configuration open to a slot of the pedal";
   $("#btn-read").disabled = !state.pedal || state.busy || !state.tools;
   $("#btn-backup").disabled = !state.pedal || state.busy || !state.tools;
   $("#btn-open").disabled = !state.tools || state.busy;
@@ -621,11 +712,13 @@ function render() {
 function draw() {
   drawToolbar();
   const nav = $("#tabs");
-  nav.replaceChildren(...TABS.map(([id, label]) => h("button", {
-    class: state.tab === id ? "tab active" : "tab",
-    "aria-current": state.tab === id ? "page" : null,
-    onclick: () => { state.tab = id; render(); },
-  }, label)));
+  nav.replaceChildren(...TAB_GROUPS.map(([group, tabs]) => h("div", { class: "tab-group", role: "group", "aria-label": group },
+    h("span", { class: "tab-group-label", "aria-hidden": "true" }, group),
+    tabs.map(([id, label]) => h("button", {
+      class: state.tab === id ? "tab active" : "tab",
+      "aria-current": state.tab === id ? "page" : null,
+      onclick: () => { state.tab = id; render(); },
+    }, label)))));
   const main = $("#main");
   main.replaceChildren();
   const needsConfig = !["live", "stage", "firmware"].includes(state.tab);
@@ -643,8 +736,13 @@ function draw() {
 
 function welcome() {
   return h("section", { class: "welcome" },
-    h("h2", {}, "Configure your Midi Commander in the browser"),
-    h("p", {}, "Nothing to install. Connect the pedal to read its configuration, open a CSV file made with the configurator, or start from the demo or from the devices on your board."),
+    h("div", { class: "welcome-mark", "aria-hidden": "true" }, ["1", "2", "3", "4", "A", "B", "C", "D"].map((s) => h("span", {}, s))),
+    h("h2", {}, "Configure your MIDI Commander in the browser"),
+    h("p", { class: "lead" }, "Nothing to install. Connect the pedal and the configuration it runs opens here by itself, or start from the devices on your board, a CSV file or the demo."),
+    h("ol", { class: "steps" },
+      h("li", {}, h("strong", {}, "Open"), " a configuration: from the pedal, a file, the demo or your rig."),
+      h("li", {}, h("strong", {}, "Assign"), " the eight switches bank by bank: tap, hold, double tap and two together, or apply a ready-made device map to a bank."),
+      h("li", {}, h("strong", {}, "Write"), " it to the pedal, and save the CSV or each bank as a map file to keep.")),
     state.toolsError ? toolsFailed() : state.tools ? null : h("p", { class: "hint" }, "Loading the configurator’s Python… the first time takes a few seconds."),
     h("div", { class: "buttons" },
       h("button", { id: "start-read", class: "primary", disabled: !state.pedal || !state.tools || state.busy, onclick: readFromPedal }, "Read from the pedal"),
@@ -697,9 +795,26 @@ function renderBanks(main) {
       (v) => { setCell(naming.sec, naming.row, "Bank_Name_Large", v); $(".bank-list .active").lastChild.textContent = v || "—"; })),
     labelled("Info line", fieldControl({ kind: "text", max: 8, display: true }, () => cell(naming.sec, naming.row, "Bank_Info_Small"),
       (v) => setCell(naming.sec, naming.row, "Bank_Info_Small", v))),
-    h("div", { class: "song-buttons" },
-      h("button", { onclick: saveSong, title: "This bank and what it runs, as a file to load into a bank of any configuration" }, "Save song"),
-      h("button", { onclick: loadSong, title: "Replace this bank with a song file" }, "Load song")));
+  );
+
+  // Maps: a bank in a file of its own (a song file, lib/songFile.py), built in
+  // (maps.js) or kept by the user
+  const mapsPanel = h("section", { class: "maps-panel", "aria-label": "Bank maps" },
+    h("div", { class: "maps-row" },
+      h("div", { class: "maps-text" },
+        h("strong", {}, "Bank map"),
+        h("span", { class: "hint" }, `Fill bank ${state.bank} from a ready-made map, or keep it as a file of your own.`)),
+      h("div", { class: "song-buttons" },
+        h("button", { class: "primary", onclick: applyMap, disabled: !MAPS.length, title: "Load one of the built-in device maps into this bank" }, "Apply a map…"),
+        h("button", { onclick: loadSong, title: "Replace this bank with a map (song) file saved before" }, "Import map file…"),
+        h("button", { onclick: saveSong, title: "This bank and what it runs, as a file to load into a bank of any configuration" }, "Download this bank as a map"))),
+    helpBox("What is a map?",
+      h("p", {}, "A map is one bank in a CSV file of its own: its name and info line, the labels and options of the eight switches, their short, long and double press lists, the bank's enter list, and the two-switch combos of the bank with the lists they run."),
+      h("ul", {},
+        h("li", {}, h("strong", {}, "Apply a map…"), " picks one of the maps that come with this page, one per device, and puts it in this bank."),
+        h("li", {}, h("strong", {}, "Import map file…"), " does the same with a map file you saved before, or got from somebody."),
+        h("li", {}, h("strong", {}, "Download this bank as a map"), " saves this bank as a file to keep on your computer, to load into a bank of any configuration later.")),
+      h("p", { class: "hint" }, "A map replaces everything in this bank, its name included; the other banks are not touched. Nothing goes to the pedal until you Write to pedal.")));
 
   // The eight buttons as on the pedal: 1-4 on top, A-D underneath
   const btnSec = section("Button_Settings");
@@ -707,34 +822,47 @@ function renderBanks(main) {
     const r = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false);
     // On the Long press tab the labels a Reveal button shows
     const lr = state.press === "Long" ? rowOf("LongPress_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false) : null;
+    const dr = state.press === "Double" ? rowOf("DoublePress_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false) : null;
     const label = state.press === "Long" ? (lr ? cell(lr.sec, lr.row, "Long_Label") : "") : r ? cell(r.sec, r.row, "Label") : "";
+    const sum = state.press === "Long" ? summary(lr && lr.sec, lr && lr.row) : state.press === "Double" ? summary(dr && dr.sec, dr && dr.row) : summary(btnSec, r && r.row);
     return h("button", {
       class: `pedal-button${id === state.button ? " active" : ""}`,
       "aria-current": id === state.button ? "true" : null,
       onclick: () => { state.button = id; render(); },
-    }, h("span", { class: "id" }, id), h("span", { class: "label" }, label || " "), h("span", { class: "sum" }, state.press === "Long" ? summary(lr && lr.sec, lr && lr.row) : summary(btnSec, r && r.row)));
+    }, h("span", { class: "id" }, id), h("span", { class: "label" }, label || " "), h("span", { class: "sum" }, sum || " "), gestureBadges(state.bank, id));
   }));
 
-  const presses = [["Short", "Press", "Button_Settings", shortCommandTypes], ["Long", "Long press", "LongPress_Settings", commandTypes], ["Double", "Double press", "DoublePress_Settings", commandTypes]];
-  const pressTabs = h("div", { class: "subtabs" }, presses.map(([id, label]) => h("button", {
-    class: state.press === id ? "active" : "", "aria-pressed": state.press === id ? "true" : "false", onclick: () => { state.press = id; render(); },
+  const presses = [["Short", "Press", "Button_Settings", shortCommandTypes], ["Long", "Long press", "LongPress_Settings", commandTypes],
+    ["Double", "Double press", "DoublePress_Settings", commandTypes], ["Combo", "Two together", "Combo_Settings", null]];
+  if (!presses.some((p) => p[0] === state.press)) state.press = "Short";
+  const pressTabs = h("div", { class: "subtabs", role: "group", "aria-label": "Gesture" }, presses.map(([id, label]) => h("button", {
+    class: state.press === id ? "active" : "", "aria-pressed": state.press === id ? "true" : "false", title: PRESS_HELP[id], onclick: () => { state.press = id; render(); },
   }, label)));
   const [, , secName, types] = presses.find((p) => p[0] === state.press);
-  const r = rowOf(secName, { Bank_Number: state.bank, Button_Identifier: state.button });
-  const editor = h("section", { class: "card" }, h("h3", {}, `Button ${state.button}`), pressTabs);
+  const editor = h("section", { class: "card button-editor" },
+    h("div", { class: "editor-head" }, h("h3", {}, `Switch ${state.button}`),
+      h("span", { class: "hint" }, `Bank ${state.bank}${bankName(state.bank) ? " · " + bankName(state.bank) : ""}`)),
+    pressTabs, h("p", { class: "press-help" }, PRESS_HELP[state.press]));
   if (state.press === "Short") {
     const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
-    editor.append(h("div", { class: "fields" }, buttonFields.map((f) => {
+    editor.append(h("div", { class: "fields button-fields" }, buttonFields.map((f) => {
       const ctl = fieldControl(f, () => cell(own.sec, own.row, f.col), (v) => { setCell(own.sec, own.row, f.col, v); if (f.col === "Label") $(".pedal-button.active .label").textContent = v || " "; });
-      return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
-    })));
+      const el = f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
+      if (BUTTON_HELP[f.col]) el.title = BUTTON_HELP[f.col];
+      return el;
+    })), buttonOptionsHelp());
   }
   if (state.press === "Long") {
+    const r = rowOf(secName, { Bank_Number: state.bank, Button_Identifier: state.button });
     editor.append(h("div", { class: "fields" }, labelled("Label", fieldControl({ kind: "text", max: 4, display: true }, () => cell(r.sec, r.row, "Long_Label"),
-      (v) => { setCell(r.sec, r.row, "Long_Label", v); $(".pedal-button.active .label").textContent = v || " "; }))),
+      (v) => { setCell(r.sec, r.row, "Long_Label", v); $(".pedal-button.active .label").textContent = v || " "; }))),
       h("p", { class: "hint" }, "Shown in place of the button's own label while a Bank command set to Reveal is held."));
   }
-  editor.append(commandList(r.sec, r.row, types));
+  if (state.press === "Combo") editor.append(comboEditor(state.bank, state.button));
+  else {
+    const r = rowOf(secName, { Bank_Number: state.bank, Button_Identifier: state.button });
+    editor.append(commandList(r.sec, r.row, types), commandsHelp());
+  }
 
   const enter = rowOf("BankEnter_Settings", { Bank_Number: state.bank });
   const enterCard = h("details", { class: "card" }, h("summary", {}, "On entering this bank"),
@@ -756,7 +884,91 @@ function renderBanks(main) {
     h("p", { class: "hint" }, "Shown large in the Stage tab while the pedal is on this bank. Kept in the CSV file, and in a song file saved from this bank; the pedal never holds them, so reading from the pedal brings none."),
     note);
 
-  main.append(h("div", { class: "banks" }, list, h("div", { class: "bank-main" }, head, pedal, editor, noteCard, enterCard, exp ? expCard : null)));
+  main.append(h("div", { class: "banks" }, list, h("div", { class: "bank-main" }, head, mapsPanel, pedal, gestureLegend(), editor, noteCard, enterCard, exp ? expCard : null)));
+}
+
+// --- Gestures and help in the bank editor ---------------------------------------
+const hasCommands = (name, bank, id) => {
+  const r = rowOf(name, { Bank_Number: bank, Button_Identifier: id }, false);
+  return Boolean(r && state.schema.slots.some((s) => cell(r.sec, r.row, `${s}_CommandType`).trim()));
+};
+
+// The combos of Combo_Settings that count in a bank and have a switch in them
+function combosOf(bank, id) {
+  const sec = section("Combo_Settings");
+  if (!sec) return [];
+  return sec.rows.filter((row) => {
+    const pair = cell(sec, row, "Switches").toUpperCase().split("+").map((s) => s.trim());
+    const where = cell(sec, row, "Bank").trim();
+    return pair.includes(id.toUpperCase()) && (!where || /^all$/i.test(where) || int(where) === bank);
+  });
+}
+
+// What a switch does in a bank at a glance: tap, hold, 2× and its partners
+function gestureBadges(bank, id) {
+  const r = rowOf("Button_Settings", { Bank_Number: bank, Button_Identifier: id }, false);
+  const global = r && yes(cell(r.sec, r.row, "Global"));
+  const partners = combosOf(bank, id).map((row) => cell(section("Combo_Settings"), row, "Switches").toUpperCase().split("+").map((s) => s.trim()).find((s) => s !== id.toUpperCase()) || id);
+  const badge = (on, text, title) => h("span", { class: on ? "g on" : "g", title }, text);
+  return h("span", { class: "gestures", "aria-hidden": "true" },
+    global ? badge(true, "global", "Takes everything from the Global buttons bank") : [
+      badge(hasCommands("Button_Settings", bank, id), "tap", "Short press"),
+      badge(hasCommands("LongPress_Settings", bank, id), "hold", "Long press"),
+      badge(hasCommands("DoublePress_Settings", bank, id), "2×", "Double press")],
+    [...new Set(partners)].map((p) => badge(true, `+${p}`, `Pressed together with ${p}`)));
+}
+
+function gestureLegend() {
+  return h("p", { class: "gesture-legend hint" },
+    "Under each switch: ", h("span", { class: "g on" }, "tap"), " short press, ", h("span", { class: "g on" }, "hold"), " long press, ",
+    h("span", { class: "g on" }, "2×"), " double press, ", h("span", { class: "g on" }, "+4"), " pressed together with 4; lit when it does something in this bank. Pick a switch, then a gesture below.");
+}
+
+function buttonOptionsHelp() {
+  const items = state.schema.buttonFields.filter((f) => BUTTON_HELP[f.col]).map((f) => [f.label, BUTTON_HELP[f.col]]);
+  return helpBox("What these options do",
+    h("dl", { class: "help-list" }, items.flatMap(([name, text]) => [h("dt", {}, name), h("dd", {}, text)])),
+    h("p", { class: "hint" }, "A toggle is a command with Toggle ticked: the first press sends its On, the next its Off. Without it the On goes out on the press and the Off on release (momentary), or after the Duration for notes, bends and keys. Toggles light the LED and invert the display cell while on."));
+}
+
+function commandsHelp() {
+  return helpBox("What can a switch send?",
+    h("p", {}, "Each gesture runs a list of up to ten commands, sent in order. Pick a type in the menu; Device… fills a command from a device's MIDI map."),
+    h("div", { class: "help-groups" }, COMMAND_GROUPS.map(([group, types]) => h("section", {},
+      h("h4", {}, group),
+      h("dl", { class: "help-list" }, types.flatMap((t) => [h("dt", {}, t), h("dd", {}, COMMAND_HELP[t])]))))),
+    h("p", { class: "hint" }, "Commands go out on USB and on the DIN output; Chan, or Output by channel in the Global tab, sends a channel to one of them only. Bank Down and Bank Up have lists of their own in the Bank switches tab."));
+}
+
+// The combos of this bank that have this switch in them, edited in place;
+// every combo of every bank is in the Combos tab
+function comboEditor(bank, id) {
+  const sec = section("Combo_Settings") || (state.config.Combo_Settings = { columns: [...state.schema.comboColumns], rows: [] });
+  const fields = state.schema.sectionColumns.Combo_Settings;
+  const mine = combosOf(bank, id);
+  const others = state.schema.buttonIds.filter((b) => b !== id);
+  const taken = new Set(mine.flatMap((row) => cell(sec, row, "Switches").toUpperCase().split("+").map((s) => s.trim())));
+  const partner = others.find((b) => !taken.has(b)) || others[0];
+  const add = () => {
+    const fresh = { Switches: `${id}+${partner}`, Bank: String(bank), Run_Bank: String(bank), Run_Button: id, Run_List: "Long" };
+    sec.rows.push(sec.columns.map((c) => fresh[c] ?? ""));
+    changed();
+    render();
+  };
+  return h("div", { class: "combo-editor" },
+    mine.length ? h("table", { class: "grid" },
+      h("thead", {}, h("tr", {}, fields.map((f) => h("th", {}, f.label)), h("th", {}))),
+      h("tbody", {}, mine.map((row) => {
+        const n = sec.rows.indexOf(row) + 1;
+        return h("tr", {}, fields.map((f) => h("td", {}, named(fieldControl(f, () => cell(sec, row, f.col), (v) => {
+          setCell(sec, row, f.col, v);
+          if (f.col === "Switches" || f.col === "Bank") render();
+        }), `${f.label}, combo ${n}`))),
+        h("td", {}, h("button", { "aria-label": `Remove combo ${n}`, onclick: () => { sec.rows.splice(sec.rows.indexOf(row), 1); changed(); render(); } }, "Remove")));
+      }))) : h("p", {}, `Switch ${id} is in no combination in this bank.`),
+    h("div", { class: "inline" },
+      h("button", { disabled: sec.rows.length >= state.schema.comboCount, onclick: add }, `Add ${id}+${partner} in this bank`),
+      h("span", { class: "hint" }, `Switches: two of 1-4, A-D, as 3+4. In bank: a number, or All for every bank. It runs the list of the button named, as a Macro does: the new one runs this switch's long press list, so put the commands there, or keep them on a spare button such as one of the Global buttons bank. Up to ${state.schema.comboCount}; all of them are in the Combos tab.`)));
 }
 
 // --- Global --------------------------------------------------------------------
@@ -778,6 +990,12 @@ function renderGlobal(main) {
       const spec = globalFields[label] || { kind: "text", max: 64 };
       const row = present.has(label) ? rowFor(label) : null;
       const ctl = fieldControl(spec, () => (row ? row[1] : ""), (v) => { const r = rowFor(label); if (r[1] !== v) { r[1] = v; changed(); } });
+      // Kept in the file as it is, but not offered: this build has no such module
+      if (NOT_IN_BUILD[label]) {
+        for (const el of ctl.matches("input, select") ? [ctl] : ctl.querySelectorAll("input, select")) el.disabled = true;
+        return h("div", { class: "setting not-in-build" }, h("span", { class: "setting-name" }, name, " ", h("span", { class: "tag" }, "not in this build")),
+          named(ctl, name), h("span", { class: "hint" }, NOT_IN_BUILD[label]));
+      }
       return h("div", { class: "setting" }, h("span", { class: "setting-name" }, name), named(ctl, name), h("span", { class: "hint" }, hint));
     }))), channelPortsCard()));
 }
@@ -1139,29 +1357,55 @@ function saveSong() {
   }
 }
 
+// A song file's bytes into a bank, once confirmed: a map file chosen, or one
+// of the built-in maps (maps.js)
+async function putSong(bank, bytes, what, title, ok) {
+  let loaded;
+  try {
+    loaded = state.tools.loadSong(state.config, bytes, bank);
+  } catch (e) {
+    toast(`${what} does not go into bank ${bank}: ${e.message}`, "error");
+    return;
+  }
+  const notes = loaded.notes.map((n) => n[0].toUpperCase() + n.slice(1) + ".");
+  if (!(await confirmDialog(title, [`Replace everything in bank ${bank}, its name included, with ${what}?`,
+    ...(notes.length ? [h("ul", {}, notes.map((n) => h("li", {}, n)))] : [])], ok))) return;
+  state.config = loaded.sections;
+  state.bank = bank;
+  changed();
+  render();
+  toast(`${what} is in bank ${bank}`);
+}
+
 function loadSong() {
   const bank = state.bank;
   const input = h("input", { type: "file", accept: ".csv,text/csv" });
   input.addEventListener("change", async () => {
     const file = input.files[0];
     if (!file) return;
-    let loaded;
-    try {
-      loaded = state.tools.loadSong(state.config, new Uint8Array(await file.arrayBuffer()), bank);
-    } catch (e) {
-      toast(`${file.name} does not go into bank ${bank}: ${e.message}`, "error");
-      return;
-    }
-    const notes = loaded.notes.map((n) => n[0].toUpperCase() + n.slice(1) + ".");
-    if (!(await confirmDialog("Load song", [`Replace everything in bank ${bank}, its name included, with ${file.name}?`,
-      ...(notes.length ? [h("ul", {}, notes.map((n) => h("li", {}, n)))] : [])], "Load"))) return;
-    state.config = loaded.sections;
-    state.bank = bank;
-    changed();
-    render();
-    toast(`${file.name} is in bank ${bank}`);
+    await putSong(bank, new Uint8Array(await file.arrayBuffer()), file.name, "Import a map file", "Load");
   });
   input.click();
+}
+
+// One of the built-in device maps into the bank showing
+async function applyMap() {
+  const bank = state.bank;
+  const name = `map-${Math.random().toString(36).slice(2)}`;
+  const choices = MAPS.map((m, i) => h("label", { class: "map-choice" },
+    h("input", { type: "radio", name, value: String(i), checked: i === 0 }),
+    h("span", { class: "map-info" },
+      h("strong", {}, m.title),
+      h("span", {}, m.about),
+      h("span", { class: "hint" }, `Bank name ${m.bank_name} · ${m.file} · `,
+        h("a", { href: "#", onclick: (e) => { e.preventDefault(); download(m.file, "﻿" + m.csv); } }, "download the file")))));
+  if (!(await confirmDialog(`Apply a map to bank ${bank}`, [
+    h("p", { class: "hint" }, "Ready-made maps, one bank each: labels, presses and combos for a device. Pick one; the next step says what it replaces."),
+    h("div", { class: "map-choices", role: "radiogroup", "aria-label": "Maps" }, choices)], "Next"))) return;
+  const picked = choices.map((c) => c.querySelector("input")).find((r) => r.checked);
+  if (!picked) return;
+  const map = MAPS[Number(picked.value)];
+  await putSong(bank, new TextEncoder().encode(map.csv), map.title, "Apply a map", "Apply");
 }
 
 // The configuration as a page to print, in a tab of its own
@@ -1175,14 +1419,15 @@ function cheatSheet() {
 }
 
 // --- The pedal -----------------------------------------------------------------
-async function connect() {
+// auto: on its own at page load, when MIDI is allowed already: quiet when no pedal answers
+async function connect(auto = false) {
   try {
     if (!navigator.requestMIDIAccess) throw new Error(noWebMidi());
     if (!state.midiAccess) {
       state.midiAccess = await navigator.requestMIDIAccess({ sysex: true });
       state.midiAccess.addEventListener("statechange", () => { if (!state.pedal && !state.busy && !state.simulated) setTimeout(() => attach(true), 800); });
     }
-    await attach(false);
+    await attach(auto);
   } catch (e) {
     if (e.name === "SecurityError" || e.name === "NotAllowedError") {
       notice("The browser did not allow MIDI for this page",
@@ -1203,12 +1448,13 @@ async function attach(quiet) {
     else pedal.onMessage = (msg) => logMessage("USB", msg);
     state.version = await pedal.version();
     try { state.slots = await pedal.useSlot(null); } catch (e) { state.slots = null; }
-    pedal.onGone = () => { pedal.close(); if (state.pedal === pedal) { state.pedal = null; state.slots = null; render(); } };
+    pedal.onGone = () => { pedal.close(); if (state.pedal === pedal) { state.pedal = null; state.slots = null; hideOffer(); render(); } };
     if (simulated !== state.simulated) { pedal.close(); return; }
     state.pedal = pedal;
     $("#notice").hidden = true;     // whatever stood in the way, it is past
     if (!quiet) toast(simulated ? `Simulated pedal on: firmware ${state.version}` : `Connected: firmware ${state.version}`);
     render();
+    pedalArrived(pedal);
   } catch (e) {
     if (pedal && state.pedal !== pedal) pedal.close();     // its ports and listeners, or they pile up at every try
     if (quiet) return;
@@ -1301,19 +1547,121 @@ async function readFromPedal() {
   if (state.busy || !state.pedal || !(await confirmDiscard())) return;
   const pick = slotChooser("Read", false);
   if (!(await confirmDialog("Read a configuration from the pedal", [pick.el], "Read"))) return;
-  const slot = Number(pick.sel.value);
+  await readSlot(Number(pick.sel.value));
+}
+
+// A slot into the editor; true when read
+async function readSlot(slot) {
   const pedal = state.pedal;
+  hideOffer();
   try {
-    setBusy(`Reading slot ${slot + 1}`);
+    setBusy(`Reading the pedal… slot ${slot + 1}`);
     await pedal.useSlot(slot);
-    const { data, image } = await pedal.readImage(state.version, state.tools.sizes, (d, t) => setBusy(`Reading slot ${slot + 1}`, d, t));
+    const { data, image } = await pedal.readImage(state.version, state.tools.sizes, (d, t) => setBusy(`Reading the pedal… slot ${slot + 1}`, d, t));
     setConfig(state.tools.imageToSections(data, image), "");
-    toast(`Read slot ${slot + 1}: ${configName()}`);
+    state.origin = `read from the pedal, slot ${slot + 1}`;
+    state.fromPedal = true;
+    toast(`Loaded slot ${slot + 1} from the pedal: ${configName()}`);
+    return true;
   } catch (e) {
     toast(`Reading failed: ${e.message}`, "error");
+    return false;
   } finally {
     setBusy(null);
   }
+}
+
+// --- A pedal arriving: its running slot into the editor --------------------------
+// Read by itself when nothing would be lost; with unsaved changes open, asked
+// first. A pedal coming back (after a write, an update, a replug) whose
+// configuration is the one open is not read again: the notes and the bank
+// shown stay.
+async function pedalArrived(pedal) {
+  const again = state.seenPedal;
+  state.seenPedal = true;
+  if (!state.tools && !state.toolsError) {
+    setBusy("Pedal connected: loading the configurator’s Python to read it");
+    await waitFor(() => state.tools || state.toolsError || state.pedal !== pedal, 120000, 300);
+    setBusy(null);
+  }
+  if (!state.tools || state.pedal !== pedal || state.busy) return;
+  const slot = state.slots && !state.slots.single ? state.slots.active : 0;
+  if (state.slots && !state.slots.valid.includes(slot)) {
+    if (!state.config) toast(`The pedal is connected; its running slot ${slot + 1} is empty. Open or make a configuration and write it.`);
+    return;
+  }
+  if (again && state.config && state.fromPedal && !state.dirty) return;
+  // Unsaved changes, or a pedal coming back under another configuration: asked
+  if (state.config && (state.dirty || again)) { offerPedalRead(slot); return; }
+  await readSlot(slot);
+}
+
+function hideOffer() {
+  const box = $("#offer");
+  if (box) { box.hidden = true; box.replaceChildren(); }
+}
+
+// The prompt over the editor: the pedal's configuration, or the changes open
+function offerPedalRead(slot) {
+  const box = $("#offer");
+  box.replaceChildren(
+    h("div", { class: "offer-text" },
+      h("strong", {}, `Load the pedal’s configuration? (slot ${slot + 1})`),
+      h("span", {}, state.dirty
+        ? `“${configName()}” has changes that are not saved or written: loading the pedal’s configuration replaces them. Save the CSV first to keep them.`
+        : `“${configName()}” is open here, and may not be what the pedal runs. Load the pedal’s configuration in its place?`)),
+    h("div", { class: "offer-buttons" },
+      h("button", { onclick: hideOffer }, state.dirty ? "Keep my changes" : "Keep this one"),
+      h("button", { class: "primary", onclick: () => { if (state.pedal && !state.busy) readSlot(slot); } }, "Load from the pedal")));
+  box.hidden = false;
+}
+
+// The Configuration menu: shut by a pick, a click outside or Escape; the
+// arrow keys go through its items
+function setupMenu() {
+  const menu = $("#config-menu");
+  const items = () => [...menu.querySelectorAll(".menu-panel button:not(:disabled)")];
+  const shut = (focus) => { if (!menu.open) return; menu.open = false; if (focus) menu.querySelector("summary").focus(); };
+  menu.addEventListener("toggle", () => { if (menu.open) requestAnimationFrame(() => { const first = items()[0]; if (first && menu.contains(document.activeElement)) first.focus(); }); });
+  menu.querySelector(".menu-panel").addEventListener("click", (e) => { if (e.target.closest("button")) shut(false); });
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) shut(false); });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); shut(true); return; }
+    if (!menu.open || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const list = items();
+    if (!list.length) return;
+    e.preventDefault();
+    const at = list.indexOf(document.activeElement);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : e.key === "ArrowDown" ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
+    list[next].focus();
+  });
+}
+
+// Dark unless light was chosen; the choice kept in this browser
+function toggleTheme() {
+  const light = document.documentElement.dataset.theme !== "light";
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  try { localStorage.setItem("mc-theme", light ? "light" : "dark"); } catch (e) { /* not kept: fine */ }
+  drawThemeButton();
+}
+
+function drawThemeButton() {
+  const b = $("#btn-theme");
+  if (!b) return;
+  const light = document.documentElement.dataset.theme === "light";
+  b.textContent = light ? "☾" : "☀";
+  b.title = light ? "Dark theme" : "Light theme";
+  b.setAttribute("aria-label", b.title);
+}
+
+// MIDI allowed already (with SysEx): connect at page load, with no click
+async function autoConnect() {
+  if (!navigator.requestMIDIAccess || !navigator.permissions || !navigator.permissions.query) return;
+  try {
+    const p = await navigator.permissions.query({ name: "midi", sysex: true });
+    if (p.state !== "granted") return;
+  } catch (e) { return; }     // no "midi" in this browser's permissions: the Connect button stays
+  if (!state.pedal && !state.simulated) await connect(true);
 }
 
 // Every slot read first, then saved from a click in a dialog: files downloaded
@@ -1399,6 +1747,8 @@ async function writeToPedal() {
     await pedal.writeImage(state.version, packed.config, packed.image, log, (d, t) => setBusy(`Writing slot ${slot + 1}`, d, t), state.tools.sizes.ext2Offset);
     setBusy("Restarting the pedal");
     state.dirty = state.edits !== edits || warning !== "";     // what changed during the write, or was left out, is not on the pedal
+    state.fromPedal = true;
+    state.origin = `written to the pedal, slot ${slot + 1}`;
     pedal.reset();
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
   } catch (e) {
@@ -1797,7 +2147,8 @@ function renderFirmware(main) {
   if (state.simulated) {
     main.append(h("section", { class: "card firmware" },
       h("h3", {}, "Update the firmware"),
-      h("p", {}, `The simulated pedal runs the firmware this page came with, ${state.version}, and has nothing to update. Connect the pedal to update it.`)));
+      h("p", {}, `The simulated pedal runs the firmware this page came with, ${state.version}, and has nothing to update. Connect the pedal to update it.`)),
+      powerOnCard());
     return;
   }
   const usb = Boolean(navigator.usb);
@@ -1812,7 +2163,24 @@ function renderFirmware(main) {
     h("div", { class: "buttons" },
       h("button", { class: "primary", disabled: !state.dfuPayload || !usb || state.busy, onclick: updateFirmware }, "Update"),
       h("span", { class: "hint" }, state.pedal ? `The pedal runs ${state.version}.` : "Connect the pedal first, or put it in update mode by hand: hold Bank Down and D while plugging it in.")),
-    h("p", { class: "hint" }, "The first time, the browser asks which device to use: choose “STM32 BOOTLOADER” or “DFU in FS Mode”. On Windows the bootloader needs the WinUSB driver (Zadig), as for dfu-util.")));
+    h("p", { class: "hint" }, "The first time, the browser asks which device to use: choose “STM32 BOOTLOADER” or “DFU in FS Mode”. On Windows the bootloader needs the WinUSB driver (Zadig), as for dfu-util.")),
+    powerOnCard());
+}
+
+// The switches held at power on, this build's charging mode among them
+function powerOnCard() {
+  const rows = [
+    ["Bank Up", "NiMH charging mode (this build): with USB power and two NiMH AAA cells in, the screen shows the level, an 8-bar battery and the time left. Cells that read like alkalines show NOT NIMH! and are not charged; a 5-hour cap. Never charge alkaline or 1.5 V lithium cells."],
+    ["Bank Down + D", "Firmware update mode: the stock bootloader, always there. Not needed from the configurator with firmware 0.58 or later."],
+    ["Any one of 1-4, A-D", "Safe mode: starts on bank 0 without sending anything, for a configuration that upsets the rig at start-up. Switch off and on to leave it."],
+    ["Nothing", "Normal start."],
+  ];
+  return h("section", { class: "card power-on" },
+    h("h3", {}, "Switches held at power on"),
+    h("table", { class: "grid keys" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Hold while switching on"), h("th", {}, "What it does"))),
+      h("tbody", {}, rows.map(([keys, what]) => h("tr", {}, h("td", { class: "key" }, h("kbd", {}, keys)), h("td", {}, what))))),
+    h("p", { class: "hint" }, "With the pedal running, Bank Down and Bank Up held together open the on-pedal editor."));
 }
 
 async function waitFor(pred, ms, step = 250) {
@@ -1906,7 +2274,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-share").addEventListener("click", shareConfig);
   $("#btn-write").addEventListener("click", writeToPedal);
   $("#btn-backup").addEventListener("click", backupSlots);
+  $("#btn-theme").addEventListener("click", toggleTheme);
+  drawThemeButton();
+  setupMenu();
   render();
+  autoConnect();
   try {
     state.tools = await Tools.load((s) => { $("#py-status").textContent = s + "…"; });
     state.schema = state.tools.schema;
@@ -1923,4 +2295,4 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 // For the tests (web/tests): the page's state and its steps
-window.mc = { state, setConfig, shareConfig, openLinked, connect, simulate, stopSimulation, checkConfig, render };
+window.mc = { state, setConfig, shareConfig, openLinked, connect, simulate, stopSimulation, checkConfig, render, pedalArrived, readSlot };

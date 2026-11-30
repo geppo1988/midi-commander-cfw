@@ -3,37 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Midi Commander Configurator</title>
-  <meta name="description" content="Configure and update the MeloAudio Midi Commander with the custom firmware, from the browser: nothing to install.">
-  <link rel="icon" href="data:,">
+  <title>MIDI Commander CFW · Configurator</title>
+  <meta name="description" content="Configure and update the MeloAudio MIDI Commander (Harley Benton MP-100) with the MIDI Commander CFW firmware, from the browser: nothing to install.">
+  <meta name="color-scheme" content="dark light">
+  <script>
+    // The theme before the first paint: dark unless light was chosen here
+    try { document.documentElement.dataset.theme = localStorage.getItem("mc-theme") === "light" ? "light" : "dark"; }
+    catch (e) { document.documentElement.dataset.theme = "dark"; }
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e5533d'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='11' r='3'/%3E%3Ccircle cx='16' cy='11' r='3'/%3E%3Ccircle cx='23' cy='11' r='3'/%3E%3Ccircle cx='9' cy='21' r='3'/%3E%3Ccircle cx='16' cy='21' r='3'/%3E%3Ccircle cx='23' cy='21' r='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <h1>Midi Commander</h1>
-      <span class="sub">configurator</span>
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" />
+        <g><circle cx="9" cy="11" r="3" /><circle cx="16" cy="11" r="3" /><circle cx="23" cy="11" r="3" /><circle cx="9" cy="21" r="3" /><circle cx="16" cy="21" r="3" /><circle cx="23" cy="21" r="3" /></g>
+      </svg>
+      <div class="brand-text">
+        <h1><a href="https://github.com/geppo1988/midi-commander-cfw" title="MIDI Commander CFW on GitHub">MIDI Commander <span class="cfw">CFW</span></a></h1>
+        <span class="sub">Configurator · based on <a href="https://github.com/Charles5150/midi-commander-custom">Charles5150/midi-commander-custom</a></span>
+      </div>
     </div>
-    <div class="file">
-      <span id="config-name">No configuration open</span>
+
+    <!-- The configuration: what is open, and the menu of what to do with it -->
+    <div class="config-area">
+      <details class="menu" id="config-menu">
+        <summary class="menu-button" aria-haspopup="menu">
+          <span class="file">
+            <span class="file-label">Configuration</span>
+            <span id="config-name">No configuration open</span>
+          </span>
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="menu-panel" role="menu" aria-label="Configuration">
+          <div class="menu-section" role="group" aria-label="Start">
+            <span class="menu-heading">Start</span>
+            <button id="btn-template" class="primary" role="menuitem" disabled title="Start from the devices on your board">Your rig</button>
+            <button id="btn-open" role="menuitem" disabled>Open CSV</button>
+            <button id="btn-demo" role="menuitem" disabled>Demo</button>
+          </div>
+          <div class="menu-section" role="group" aria-label="Keep">
+            <span class="menu-heading">Keep</span>
+            <button id="btn-save" role="menuitem" disabled title="Save the configuration open in the editor as a CSV file">Save CSV</button>
+            <button id="btn-share" role="menuitem" disabled title="The configuration in a link: opening it loads the configuration">Share link</button>
+            <button id="btn-print" role="menuitem" disabled title="The configuration as a page to print">Cheat sheet</button>
+          </div>
+          <div class="menu-section" role="group" aria-label="From the pedal">
+            <span class="menu-heading">From the pedal</span>
+            <button id="btn-read" role="menuitem" disabled title="Read one slot of the pedal into the editor">Read from pedal</button>
+            <button id="btn-backup" role="menuitem" class="with-icon" disabled title="Download every configuration on the pedal (all its slots) as CSV files"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download</button>
+          </div>
+        </div>
+      </details>
+      <span id="config-origin" class="origin"></span>
       <span id="py-status" class="hint"></span>
     </div>
-    <div id="connection"></div>
-  </header>
 
-  <div class="toolbar">
-    <button id="btn-open" disabled>Open CSV</button>
-    <button id="btn-demo" disabled>Demo</button>
-    <button id="btn-template" disabled>Your rig</button>
-    <button id="btn-read" disabled>Read from pedal</button>
-    <button id="btn-backup" disabled>Back up all slots</button>
-    <span class="spacer"></span>
-    <button id="btn-print" disabled>Cheat sheet</button>
-    <button id="btn-save" disabled>Save CSV</button>
-    <button id="btn-share" disabled title="The configuration in a link: opening it loads the configuration">Share link</button>
-    <button id="btn-write" class="primary" disabled>Write to pedal</button>
-  </div>
+    <!-- The pedal: its state, connecting, writing -->
+    <div class="pedal-area">
+      <div id="connection"></div>
+      <button id="btn-write" class="primary" disabled hidden>Write to pedal</button>
+      <button id="btn-theme" class="icon-button" type="button" aria-label="Light theme" title="Light theme">☀</button>
+    </div>
+  </header>
 
   <div id="busy" role="status" hidden>
     <span id="busy-text"></span>
@@ -41,14 +79,17 @@
   </div>
   <p id="problem" class="problem" aria-live="polite" hidden></p>
   <div id="notice" class="notice" role="alert" hidden></div>
+  <div id="offer" class="offer" role="status" aria-live="polite" hidden></div>
 
-  <nav id="tabs"></nav>
-  <main id="main"></main>
+  <div class="page">
+    <nav id="tabs" aria-label="Sections"></nav>
+    <main id="main"></main>
+  </div>
   <div id="toasts" role="status" aria-live="polite"></div>
 
   <footer>
-    <a href="https://github.com/Charles5150/midi-commander-custom">midi-commander-custom</a>
-    &middot; the same configuration files as the desktop configurator and the command line tools
+    <span><a href="https://github.com/geppo1988/midi-commander-cfw">MIDI Commander CFW</a>: output-only firmware with NiMH charging for the MeloAudio MIDI Commander / Harley Benton MP-100.</span>
+    <span>Based on <a href="https://github.com/Charles5150/midi-commander-custom">Charles5150/midi-commander-custom</a> · the same configuration files as the desktop configurator and the command line tools.</span>
   </footer>
 </body>
 </html>
