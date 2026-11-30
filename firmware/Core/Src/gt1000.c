@@ -41,6 +41,18 @@
 #include "stm32f1xx_hal.h"
 #include <string.h>
 
+#ifdef MC_NO_GT1000
+/*
+ * Built without the GT-1000 two-way mode (-DMC_NO_GT1000): its flash went to
+ * the charging mode, see charge.c. GT1000_Mode in a configuration is ignored.
+ */
+bool gt1000_is_on(void){ return false; }
+void gt1000_task(void){}
+void gt1000_sysex_chunk(const uint8_t *data, uint8_t len, bool is_end){ (void)data; (void)len; (void)is_end; }
+void gt1000_reset(void){}
+#else
+
+
 // --- the unit's own dialect --------------------------------------------------
 #define GT_MANUF		(0x41)	// Roland
 #define GT_DEVICE		(0x7F)	// whoever is listening; the unit answers with its own
@@ -423,3 +435,5 @@ void gt1000_sysex_chunk(const uint8_t *data, uint8_t len, bool is_end){
 		rx_over = false;
 	}
 }
+
+#endif /* MC_NO_GT1000 */

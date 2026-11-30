@@ -32,6 +32,19 @@
 #include "stm32f1xx_hal.h"
 #include <string.h>
 
+#ifdef MC_NO_KEMPER
+/*
+ * Built without the Kemper two-way mode (-DMC_NO_KEMPER): this firmware only
+ * drives devices with the MIDI it sends. Kemper_Mode in a configuration is
+ * ignored; a Kemper is still played with CC / PC like any other device.
+ */
+bool kemper_is_on(void){ return false; }
+void kemper_task(void){}
+void kemper_sysex_chunk(const uint8_t *data, uint8_t len, bool is_end){ (void)data; (void)len; (void)is_end; }
+void kemper_reset(void){}
+#else
+
+
 // --- the amp's own dialect ---------------------------------------------------
 #define KEMPER_MANUF_1		(0x00)
 #define KEMPER_MANUF_2		(0x20)
@@ -324,3 +337,5 @@ void kemper_sysex_chunk(const uint8_t *data, uint8_t len, bool is_end){
 		rx_over = false;
 	}
 }
+
+#endif /* MC_NO_KEMPER */

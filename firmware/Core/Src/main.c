@@ -168,6 +168,11 @@ int main(void)
 
   display_init();
 
+  // Bank Up held at power on: the stock NiMH charging mode, see charge.c
+  extern bool charge_requested(void);
+  extern void charge_mode(void);
+  if(charge_requested()) charge_mode();
+
   // Check we've got a 256kB device, in case Melo switch to a smaller device at some point
   uint16_t flash_size = (*(uint16_t*)FLASHSIZE_BASE);
   uint16_t min_size = 256;
