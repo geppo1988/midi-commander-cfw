@@ -872,7 +872,8 @@ test("the tools know the three ports by name on macOS, Windows and Linux", () =>
 const kemperParam = (page, param, value) => [0xf0, 0x00, 0x20, 0x33, 0x00, 0x00, 0x01, 0x00, page, param, (value >> 7) & 0x7f, value & 0x7f, 0xf7];
 const lit = (sim, x, y) => Boolean(sim.screen()[(y >> 3) * 130 + x] & (1 << (y & 7)));
 
-test("with Kemper_Mode, the amp's tuner takes the screen while it is up", async () => {
+// This fork is output-only: the simulator is built with -DMC_NO_KEMPER -DMC_NO_GT1000 (firmware/sim/build.sh)
+test.skip("with Kemper_Mode, the amp's tuner takes the screen while it is up", async () => {
   const sim = simWithDemo(await flashWith(packDemo("g = d['Global_Settings']\ng.loc[g.Label == 'Kemper_Mode', 'Value'] = 'Y'")));
   sim.run(10000);                           // the demo's power on banner goes by first
   const kemper = (page, param, value) => { sim.usbIn(kemperParam(page, param, value)); sim.run(60); };
@@ -916,7 +917,8 @@ const gtAsk = (a, size) => {
   return "DIN " + hex([0xf0, 0x41, 0x7f, 0x00, 0x00, 0x00, 0x4f, 0x11, ...body, sum, 0xf7]);
 };
 
-test("with GT1000_Mode, the patch name is on the display and the ASSIGNs light the buttons", async () => {
+// This fork is output-only: the simulator is built with -DMC_NO_KEMPER -DMC_NO_GT1000 (firmware/sim/build.sh)
+test.skip("with GT1000_Mode, the patch name is on the display and the ASSIGNs light the buttons", async () => {
   const sim = simWithDemo(await flashWith(packDemo("g = d['Global_Settings']\ng.loc[g.Label == 'GT1000_Mode', 'Value'] = 'Y'")));
   const seen = watch(sim);
   sim.run(10000);                           // the demo's power on banner goes by first
