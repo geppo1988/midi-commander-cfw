@@ -1,0 +1,20 @@
+[
+ {
+  "file": "Sonicake_PM_SB.csv",
+  "title": "Sonicake Pocket Master / Smart Box (stock MIDI map)",
+  "about": "A-D presets P01-P04, 1-4 presets P05-P08; long press = FX1 DRV AMP IR / EQ FX2 DLY RVB on/off; A+B tuner. Works with the stock firmware.",
+  "bank_name": "PMSB"
+ },
+ {
+  "file": "Sonicake_PM_SB_CFW.csv",
+  "title": "Sonicake Pocket Master / Smart Box (CFW, Custom map toggles)",
+  "about": "As above, but a long press always sends 127: needs the CFW Custom MIDI map with CC 44-51 as toggles, so the pedal and the Commander never drift apart.",
+  "bank_name": "PMSB"
+ },
+ {
+  "file": "Hotone_Ampero_II_8.csv",
+  "title": "Hotone Ampero II, 8 patches",
+  "about": "A-D patches 1-4 (01-1..01-4), 1-4 patches 5-8 (02-1..02-4) by Program Change; A+B tuner.",
+  "bank_name": "AMPR"
+ }
+]

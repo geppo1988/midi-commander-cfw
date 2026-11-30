@@ -1,64 +1,112 @@
-# Midi Commander Custom Firmware
+# MIDI Commander CFW
 
-Custom firmware and configuration tools for the **MeloAudio Midi Commander** foot controller, sold in Europe as the **Harley Benton MP-100**. It turns a budget pedal into a controller that stands up to the big names: 32 banks of eight buttons, three command lists per button, setlists, tap tempo and MIDI clock, two expression pedals, labels on the display, and a configurator, on the desktop or in the browser, that talks to the pedal over USB.
+An **output-only** custom firmware and configurator for the **MeloAudio MIDI Commander** foot controller
+(sold in Europe as the **Harley Benton MP-100**), with the pedal's **NiMH battery charging** brought back.
 
-**[Read the user manual](docs/manual/en/README.md)** · **[Manual de usuario en español](docs/manual/es/README.md)**
+It is a fork of [Charles5150/midi-commander-custom](https://github.com/Charles5150/midi-commander-custom)
+(itself built on [arasan95](https://github.com/arasan95/midi-commander-custom) and the original project by
+[harvie256](https://github.com/harvie256/midi-commander-custom)). Everything good in it comes from their work:
+see [Credits](#credits).
 
-This repository is a fork of [arasan95/midi-commander-custom](https://github.com/arasan95/midi-commander-custom), which in turn builds on the original project by [harvie256](https://github.com/harvie256/midi-commander-custom). None of this would exist without their work and that of the other contributors listed in the [Acknowledgements](#acknowledgements). Thank you all.
-
-The firmware replaces the stock MeloAudio one but never touches its bootloader, so you can always flash the vendor image back. Its configuration lives in the microcontroller's own flash, so the stock configuration stored in the external EEPROM is left untouched.
-
-<img src="docs/images/gui_virtual_pedal.png" width="500">
-
----
-
-## What it does
-
-The [full list](docs/manual/en/01-what-it-does.md) has every feature; in brief:
-
-- **Banks and songs.** 32 banks of eight buttons, each with a name. Bank Up / Down step through them or through a setlist of your own, one of four kept for different shows, whose place and next song the display can show, can preview a bank before going there, and send MIDI of their own; two presses reach any bank. A bank sends a patch as you enter it and switches things off as you leave. A second page doubles a song's buttons, a bank saved as a song file loads into any configuration, and four complete configurations live on one pedal. → [Banks](docs/manual/en/04-banks.md)
-- **Buttons that do more.** Up to ten commands on a short press, ten on a long press and ten on a double press, and two switches pressed together run a list of their own; hold a Reveal button and the display shows what each hold does. Toggles, latch-or-momentary, exclusive groups like an amp's channel buttons, scenes you can save with your feet, cycle buttons that step through states, and global buttons that are the same in every bank. → [Buttons](docs/manual/en/05-buttons.md)
-- **Anything a rig understands.** Program Change with Bank Select, CC, NRPN and RPN, notes, pitch bend, channel pressure, SysEx with a value and the Roland checksum, MMC transport, Song Select, USB keyboard and media keys, relative CC and next / previous preset, on one channel or several at once, and a preset the device is already on not sent again, so it does not reload, unless you press its lit button to get it back as stored. Pauses between commands, CC ramps, values and conditions for a shift layer, and macros stored once and called from anywhere. → [Commands](docs/manual/en/06-commands.md)
-- **In time.** Tap tempo and a MIDI clock on USB and DIN, a tempo per song, kept from a tempo tapped at rehearsal with a press, or the host's clock followed, and gear that only takes a tap CC tapped in time. Tap LEDs flash on the beat, the display counts bars and a count-in, LFOs and step sequences run in time with it, at a speed an expression pedal can set, and a song's presses, recorded once, play back by themselves on their beats. → [Tempo](docs/manual/en/07-tempo.md)
-- **Two expression pedals.** Calibrated from the configurator, with curves and middle points for a pedal that does not rise evenly, output ranges, a target per bank or per button, Pitch Bend and 14-bit CC, toe and heel switches, auto-engage wah, the position sent on entering a bank, scrolling lyrics or a score on the computer, its travel cut into zones that each tap a button, a box of three more switches in place of a pedal, and its value on the display as it moves. → [Expression pedals](docs/manual/en/08-expression.md)
-- **A display that tells you things.** The bank and a label for every button, or in the gig view the song's name in letters to read standing, toggles drawn inverted, tempo and values as you change them, the song name and the buttons' labels sent by the computer, a MIDI monitor for soundcheck, and a banner at power on. → [The display](docs/manual/en/09-the-display.md)
-- **Talks to the computer, to a Kemper and to a GT-1000.** LEDs that follow a DAW, or what a looper reports on another CC, switches the computer can press, USB-to-DIN MIDI thru with a MIDI map that translates what comes in for the device on the DIN cable, and two way with a Kemper Profiler: the rig name on the display, the effect modules lighting their buttons and the amp's tuner on the pedal's screen; and with a Boss GT-1000: the patch name on the display and the effects its ASSIGNs switch lighting their buttons. Ready-made templates for the Fractal FM3, Line 6 HX Stomp, Helix, Helix Stadium and POD Go, Neural DSP Quad Cortex and Nano Cortex, IK Multimedia TONEX Pedal and TONEX Board, Valeton GP-200, Eventide H90, Strymon TimeLine, BigSky, Volante and Iridium, Meris Enzo X, LVX and MercuryX, Hotone Ampero II, Boss RC-600 and Kemper Player, and for MainStage, Gig Performer, Cantabile and Ableton Live on the computer. Pick the devices on your board, each on its channel, and their templates become one configuration. A command can be picked by name from the MIDI maps of those devices and of 571 more from the OpenMIDI community. → [Templates and devices](docs/manual/en/11-devices.md)
-- **Built for the stage.** An editor on the pedal's own screen for the wrong patch found at soundcheck, a list of what a write will change in the slot before it is written, a cheat sheet of the configuration to print for the band, safe mode, idle sleep, running from a phone charger, and presses that reach MIDI in a quarter of a millisecond. → [Editing on the pedal](docs/manual/en/10-editing-on-the-pedal.md)
+**→ [Open the web configurator](https://geppo1988.github.io/midi-commander-cfw/)** (Chrome / Edge / Opera on a
+computer): edit, read and write the pedal, update its firmware, or try it with a simulated pedal.
 
 ---
 
-## Quick start
+## What is different in this fork
 
-**In the browser, nothing to install:** open the [web configurator](https://charles5150.github.io/midi-commander-custom/) in Chrome, Edge or Opera, or [on an iPad](docs/manual/en/14-in-the-browser.md#on-an-ipad-or-iphone) in an app that adds Web MIDI, such as Web MIDI Browser. It edits, reads and writes configurations, shows the pedal live, shows the song you are on large for a tablet on a stand, with your notes, and on a computer updates the firmware, the first flash included. [Share link](docs/manual/en/14-in-the-browser.md#saving-and-writing) puts a configuration in a link to send to a bandmate or post on a forum, with nothing uploaded. No pedal yet? **Try without a pedal** runs its firmware in the page. → [In the browser](docs/manual/en/14-in-the-browser.md)
+### 1. It only drives — on purpose
+The pedal **sends MIDI to control your gear** (presets, effects on/off, tuner, tap, looper, …). The two-way device
+modules of the upstream firmware, which *listened* to a Kemper Profiler or a Boss GT-1000 (rig / patch names on the
+display, LEDs following the device), are **compiled out** (`-DMC_NO_KEMPER`, `-DMC_NO_GT1000`):
 
-**With the desktop tools:**
+- the flash was full (a few hundred bytes left): removing them frees about **2–3 kB for new features**;
+- most floor units (Sonicake Pocket Master / Smart Box, Hotone Ampero II, …) send nothing back anyway;
+- one clear job makes the pedal simpler to set up and to use.
 
-1. **Flash the firmware.** Download the `.dfu` from the [latest release](https://github.com/Charles5150/midi-commander-custom/releases/latest). Switch the pedal on holding **Bank Down** and **D**, then flash it with `dfu-util -d 0483:df11 --alt 0 --download midi-commander-custom-<version>.dfu` and switch it off and on. From then on, updates need nothing held.
-2. **Install the tools.** Download [the repository as a ZIP](https://github.com/Charles5150/midi-commander-custom/archive/refs/heads/main.zip) and unzip it, and install [Python 3.12](https://www.python.org/downloads/).
-3. **Configure it.** Double click **Start Configurator.command** on macOS or **Start Configurator.bat** on Windows, or run `./start-configurator.sh` on Linux: the first time it sets up the tools, then opens the configurator. Click **Read from Device**, edit and **Flash to Device**. The configurator opens on a demo configuration that uses every feature, worth a look first.
+A Kemper or a GT-1000 can still be **controlled** with CC / PC like any other device; only the feedback is gone.
+The code stays in the repository behind the two flags.
 
-The whole story, step by step, is in [Getting started](docs/manual/en/02-getting-started.md).
+### 2. NiMH charging is back
+The stock MeloAudio firmware could charge two AAA **NiMH** cells in the pedal; the upstream custom firmware could not
+("battery management has not been considered"). This fork re-implements the stock charging mode
+([`firmware/Core/Src/charge.c`](firmware/Core/Src/charge.c)), from the stock firmware's behaviour:
+
+- **Hold Bank Up while switching on** (USB power connected, two NiMH AAA cells in).
+- Screen: state and level in % on top, the stock-style battery with **8 bars** (the next one blinks while charging),
+  the cells' voltage and the **estimated time left** at the bottom.
+- The pedal's own charge circuit ends the charge → **FULL 100 %**, charger off; it tops up again only below 2.60 V.
+- Safety: cells that read like alkalines at rest → **NOT NIMH!** and no charging; no USB → **NO USB**; a 5-hour cap.
+- Any 5 V USB source works (phone charger, power bank, computer port).
+- Never charge alkaline or 1.5 V lithium AAA cells.
+
+### 3. Ready-made configurations for output-only rigs
+Templates that only send MIDI, for example **Sonicake Pocket Master / Smart Box** and **Hotone Ampero II**
+(8 presets on the 8 switches, effect blocks on long press, tuner on A+B). See [Templates](python/templates/).
 
 ---
 
-## More
+## Power-on switches
 
-- [User manual](docs/manual/en/README.md): every feature, the configurator, the CSV format and the command line tools.
-- [Changelog](CHANGELOG.md): what changed in each version, and when a configuration has to be flashed again.
-- [Contributing](CONTRIBUTING.md): building the firmware, the tests, and what to keep in sync.
+| Hold while switching on | Result |
+|---|---|
+| **Bank Up** (not Bank Down) | NiMH charging mode |
+| **Bank Down + D** | Firmware update (stock bootloader, always available; shows as `TSMIDIDFU` on Windows) |
+| Any one of **1–4, A–D** | Safe mode: starts without sending anything |
+| nothing | Normal start |
 
-## Still to come
+With the firmware running, **Bank Down + Bank Up for 2 s** opens the on-pedal editor. Updates from the web
+configurator need nothing held.
 
-- Battery management has not been considered; battery operation is untested.
+## What you can put on the eight switches
 
-Ideas and bug reports are welcome through the [issues](https://github.com/Charles5150/midi-commander-custom/issues/new/choose) and [discussions](https://github.com/Charles5150/midi-commander-custom/discussions).
+Every switch (1–4 top row, A–D bottom row, in each of **32 banks**) has three lists of up to **10 commands**:
 
-## Acknowledgements
+| Gesture | When it fires |
+|---|---|
+| **Short press** | on press (or on release if the switch also has a long / double press) |
+| **Long press** | held past `Long_Press_ms` (100–2500 ms, default 500) |
+| **Double press** | second press within `Double_Press_ms` (100–1000 ms, default 300) |
+| **Two switches together** | up to 12 pairs (e.g. A+B), per bank or all banks, within `Combo_ms` |
+
+Commands: **Program Change** (with Bank Select), **Control Change** (value on press, optional value on release,
+toggle, relative / stepping), **Note**, **Pitch Bend**, **NRPN / RPN**, **SysEx** (16 stored strings, value
+placeholder, Roland checksum), **MMC** / Start / Stop, **Song Select**, **tap tempo and MIDI clock**,
+**bank / page / setlist** moves, **USB keyboard and media keys**, and helpers: waits, ramps, LFOs, step sequences,
+values and conditions, macros, pressing another button.
+
+Button options: label (4 characters), toggle with the cell drawn inverted, exclusive groups (one lit at a time, like
+preset buttons), **Reload when lit** (pressing the lit button sends it again), momentary when held, global buttons,
+cycle buttons, LED modes. Plus two expression pedals, setlists, 4 configuration slots, 128 preset names on the display.
+
+The [user manual](docs/manual/en/README.md) (from upstream) describes every option. Its Kemper / GT-1000 two-way
+sections do not apply to this build.
+
+## Flashing
+
+1. Windows only, once: install the WinUSB driver for **STM32 BOOTLOADER / TSMIDIDFU** with
+   [Zadig](https://zadig.akeo.ie) (pedal in update mode, see step 2).
+2. First time from the stock firmware: switch the pedal on holding **Bank Down + D** (display dark, LED 3 lit).
+3. In the [web configurator](https://geppo1988.github.io/midi-commander-cfw/), **Firmware** tab: choose the `.dfu`
+   from the [releases](https://github.com/geppo1988/midi-commander-cfw/releases) and click **Update**.
+
+Flashing never touches the bootloader or your configuration; the stock MeloAudio firmware can always go back on.
+
+## Building
+
+As upstream ([CONTRIBUTING](CONTRIBUTING.md)): `pip install platformio`, then `platformio run -e midi_dfu`
+(writes `artifacts/dfu/platformio-latest.dfu`). On Windows, build from a path without spaces (e.g. `subst M: <repo>`):
+the linker map path is not quoted. The image must stay under 76 kB (`STM32F103RETX_FLASH_DFU.ld`).
+
+## Credits
 
 - @harvie256: project founder, original firmware, flash-based configuration and SysEx flashing tool
-- @eliericha: expansion to 10 commands per button, Python tooling and macOS documentation
+- @eliericha: 10 commands per button, Python tooling, macOS documentation
 - @redcloud80: DMA and interrupt driven display driver
-- @BenjaminJensen: the info on expression pedals
-- Ivaylo Milanov: PlatformIO migration, DFU packaging workflow and expression pedal ADC pin map
-- @arasan95: GUI configurator, LED light modes, HID keyboard output, dual expression pedal filtering and sleep mode
-- [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi) by Morningstar Engineering and its contributors: the community device maps in `python/lib/openmidi.json`, under the Apache License 2.0 (`python/lib/openmidi-LICENSE.txt`), imported by `python/import_openmidi.py`
+- @BenjaminJensen: expression pedal information
+- @arasan95: GUI configurator, LED modes, HID keyboard output, dual expression filtering, sleep mode
+- @Charles5150: the current firmware, web configurator, simulator, templates and manual this fork builds on
+- This fork (@geppo1988): output-only build, NiMH charging mode, output-only templates
+
+Licence: MIT, see [LICENSE](LICENSE) (`Copyright (c) 2021 D Harvie`). OpenMIDI data (`python/lib/openmidi.json`):
+Apache-2.0. The upstream README is kept in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).

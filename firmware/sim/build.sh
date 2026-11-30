@@ -39,7 +39,7 @@ src="
 # include/stm32f1xx_hal.h); the module's own data above it, from 0x50000
 $CC --target=wasm32 -O2 -std=gnu11 -ffreestanding -nostdlib -fno-builtin \
   -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable \
-  -DSTM32F103xE -DSIM \
+  -DSTM32F103xE -DSIM -DMC_NO_KEMPER -DMC_NO_GT1000 \
   -I"$here/include" -I"$fw/Core/Inc" -I"$fw/USB_DEVICE/App" \
   -I"$fw/Middlewares/stm32-ssd1306-master/ssd1306" \
   -Wl,--no-entry -Wl,--stack-first -Wl,--global-base=327680 -Wl,-z,stack-size=65536 \
