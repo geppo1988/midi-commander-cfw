@@ -29,7 +29,7 @@ When none of these shows, it says the pedal looks right.
 - if the raw value does not follow the pedal, the problem is the cable or the jack;
 - if it does but no CC reaches your MIDI monitor, check the channel and CC number, and the bank's own settings (see [A different target in each bank](#a-different-target-in-each-bank)).
 
-The web configurator has no live view and no **Calibrate**: calibrate with the desktop configurator, or type the readings in the browser's **Heel reading** and **Toe reading**, and the middle points in **Readings at ¼ ½ ¾**.
+The web configurator (this fork) has a live view and a guided **Calibrate…** in its Expression tab, which fills in **Heel reading**, **Toe reading** and, when the pedal needs them, **Readings at ¼ ½ ¾**; see [In the browser](14-in-the-browser.md).
 
 *Calibration: firmware 0.8 or later.*
 

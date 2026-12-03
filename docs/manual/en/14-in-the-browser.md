@@ -48,7 +48,7 @@ The tabs follow the desktop configurator's:
 
 <img src="../../images/web_banks.png" width="600" alt="The Banks tab, editing a button of the demo">
 
-The Expression tab has no live view and no **Calibrate**: calibrate a pedal with the [desktop configurator](08-expression.md#connecting-and-calibrating), or type its readings in **Heel reading** and **Toe reading**.
+The Expression tab shows each pedal live (the jack's reading and the CC it sends) and has a guided **Calibrate…** (this fork): a 10 s sweep, then heel, ¼, ½, ¾ and toe held for a few seconds each, prompted on the pedal's display too; it sets the heel and toe readings and, for a pedal that does not rise evenly, the readings at ¼ ½ ¾. **Check** sweeps it again and counts the values it sends. Apply, then Write to pedal.
 
 Every change is checked as it is made. When the configuration could not be packed, a red line under the toolbar says what is wrong and where, and it can be neither saved nor written until that is fixed.
 
